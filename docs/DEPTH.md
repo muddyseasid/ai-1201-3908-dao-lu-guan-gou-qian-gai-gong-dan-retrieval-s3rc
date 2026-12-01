@@ -14,6 +14,7 @@
 | M5 shift_queue | 按组权重使用最大余数法分配位置，可在类别稀缺时回收容量 | `POST /find-duct` | `src/gridmark/shift_queue/contracts.py` `src/gridmark/shift_queue/quota.py` `src/gridmark/shift_queue/service.py` | `tests/test_shift_queue.py` |
 | M6 handoff_register | 记录决定与后续结果，按窗口查阅去重后的观测 | `GET /activity` | `src/gridmark/handoff_register/contracts.py` `src/gridmark/handoff_register/events.py` `src/gridmark/handoff_register/service.py` | `tests/test_handoff_register.py` |
 | M7 permit_detours | 核对有效验签，搜索避开封路的最短到场路径 | `POST /find-duct` | `src/gridmark/permit_detours/contracts.py` `src/gridmark/permit_detours/permit_detours_rules.py` | `tests/test_permit_detours.py` |
+| M8 shift_close | 按真实收工余窗裁决时间栈、释放名额并分流退回待核/留下一班，封路规则变更后重判并保护短单机会 | `POST /find-duct`（响应 `shift` 块） | `src/gridmark/shift_close/contracts.py` `src/gridmark/shift_close/timing.py` `src/gridmark/shift_close/adjudication.py` `src/gridmark/shift_close/service.py` | `tests/test_shift_close.py` |
 
 ## 边界回归
 
@@ -26,5 +27,11 @@
 | TRAP-43 | 空查询无候选也有确定结果 | `src/gridmark/manhole_postings/service.py` | `tests/test_manhole_postings.py::TestRetrieval::test_empty_request_distinct_from_dirty_row` |
 | TRAP-53 | 加入其他候选不改变已存在候选的信号 | `src/gridmark/crew_load/service.py` | `tests/test_crew_load.py::TestSignal::test_candidate_invariance_in_mixed_batch` `tests/test_manhole_postings.py::TestRetrieval::test_delta_matches_full_snapshot` |
 | TRAP-54 | 修改字典后下游不复用上一份索引 | `src/gridmark/manhole_postings/service.py` | `tests/test_manhole_postings.py::TestRetrieval::test_upstream_dictionary_replacement` |
+| TRAP-61 | 把排队/绕行压进固定提前量放行截止，临收工刷掉还能抢修的短单 | `src/gridmark/shift_close/timing.py` | `tests/test_shift_close.py::TestDeadlineSplit::test_review_and_dispatch_deadlines_are_not_the_same` |
+| TRAP-62 | 余窗走不完三段的单仍占配额，或被刷后直接消失 | `src/gridmark/shift_close/service.py` | `tests/test_shift_close.py::TestShiftCloseEndToEnd::test_released_orders_do_not_occupy_quota_but_roll_over` |
+| TRAP-63 | 被刷工单未按是否还能接续分流（临期单误留班 / 可接续单误退回） | `src/gridmark/shift_close/adjudication.py` | `tests/test_shift_close.py::TestShiftCloseEndToEnd::test_validity_ending_before_next_shift_returns_to_review` |
+| TRAP-64 | 无出发点审单与有出发点派单共用同一截止 | `src/gridmark/shift_close/timing.py` | `tests/test_shift_close.py::TestShiftCloseEndToEnd::test_review_and_dispatch_requests_produce_different_deadlines` |
+| TRAP-65 | 封路规则变化后沿用旧排位，重判时长单淹没短单 | `src/gridmark/shift_close/adjudication.py` | `tests/test_shift_close.py::TestShiftCloseEndToEnd::test_closure_rule_change_invalidates_old_ranking_and_short_keeps_chance` |
+| TRAP-66 | 未声明收工窗口时新裁决改变既有检索结果或破坏幂等回放 | `src/gridmark/flow.py` | `tests/test_shift_close.py::TestShiftCloseEndToEnd::test_missing_shift_window_preserves_legacy_decision_and_replay` |
 
 发布安装同一个版本的索引、信号、限制与排序策略。服务以一次读取获得内容和实时限制，每张回执记录使用的版本与激活代际。

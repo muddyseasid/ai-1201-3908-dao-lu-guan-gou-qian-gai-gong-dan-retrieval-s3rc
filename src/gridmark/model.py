@@ -50,6 +50,12 @@ def integer(value, label, minimum=0, maximum=2**53-1):
     return value
 
 
+def optional_integer(value, label, minimum=0, maximum=2**53-1):
+    if value is None:
+        return None
+    return integer(value, label, minimum, maximum)
+
+
 def number(value, label, minimum=0.0, maximum=1.0):
     if type(value) not in (int, float) or not minimum <= value <= maximum or not math.isfinite(value):
         raise ContractError(f'{label}: INVALID_NUMBER')
@@ -80,6 +86,8 @@ class Request:
     limit: int = 5
     request_id: str = ''
     cursor: str = ''
+    shift_end: int | None = None
+    next_shift_start: int | None = None
 
     @classmethod
     def parse(cls, body):
@@ -87,6 +95,34 @@ class Request:
         facets = mapping(row.get('facets', {}), 'facets')
         if len(facets) > 16:
             raise ContractError('facets: TOO_MANY_KEYS')
+
+        def first_int(names, label):
+            for name in names:
+                if name in row and row[name] is not None:
+                    return optional_integer(row[name], label)
+            return None
+
+        def nested_window_int(nested_names, field_names, label):
+            for nested in nested_names:
+                section = row.get(nested)
+                if isinstance(section, dict):
+                    for name in field_names:
+                        if section.get(name) is not None:
+                            return optional_integer(section[name], label)
+            return None
+
+        shift_end = first_int(('shift_end', 'shift_end_at', 'shift_close',
+                               'shift_close_at', 'close_at', 'close_time',
+                               'end_of_shift'), 'shift_end')
+        if shift_end is None:
+            shift_end = nested_window_int(('shift', 'shift_window', 'closeout'),
+                                          ('close_at', 'shift_end', 'close', 'end'), 'shift_end')
+        next_start = first_int(('next_shift_start', 'next_shift_at', 'next_start',
+                                'next_shift', 'next_shift_begin'), 'next_shift_start')
+        if next_start is None:
+            next_start = nested_window_int(('shift', 'shift_window', 'closeout'),
+                                          ('next_shift_start', 'next_start', 'next'),
+                                          'next_shift_start')
         return cls(
             text(row.get('query', ''), 'query', 512, blank=True),
             integer(row.get('at'), 'at'),
@@ -98,6 +134,8 @@ class Request:
             integer(row.get('limit', 5), 'limit', 1, 30),
             identifier(row['request_id'], 'request_id') if 'request_id' in row else '',
             text(row.get('cursor', ''), 'cursor', 600, blank=True),
+            shift_end,
+            next_start,
         )
 
 

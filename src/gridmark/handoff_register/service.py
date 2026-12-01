@@ -72,6 +72,15 @@ class Receipts:
             return {'run': run, 'epoch': epoch, 'at': row['at'], 'route': row['route'],
                     'response': json.loads(row['response'])}
 
+    def latest_decision(self, run):
+        """同一业务键在任意激活代际中的最近一次决定（用于封路规则变更比对）。"""
+        with self.journal.open() as conn:
+            row = conn.execute('''SELECT epoch, response FROM decisions
+                                  WHERE run=? ORDER BY epoch DESC LIMIT 1''', (run,)).fetchone()
+        if row is None:
+            return None
+        return {'epoch': row['epoch'], 'response': json.loads(row['response'])}
+
     def timeline(self, epoch, after, limit):
         with self.journal.open() as conn:
             rows = conn.execute('''SELECT run, at, route FROM decisions WHERE epoch=? AND at>=?

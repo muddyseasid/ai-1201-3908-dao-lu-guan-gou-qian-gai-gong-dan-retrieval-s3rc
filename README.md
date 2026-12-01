@@ -17,6 +17,8 @@ python3 -m unittest
 
 第二条演示发布迟到修订、隔离坏行和撤回旧条目，输出前后决定、采用的版本和退化原因。演示使用临时目录。若环境已预置 pytest，可再运行 `pytest -q`。日常操作可用 `publish`、`hold`、`rollback`、`outcome` 和 `find-duct` 子命令，参数接受 JSON 文件或标准输入。
 
+`sample_data/shift_review_request.json` 与 `sample_data/shift_dispatch_request.json` 重放收工裁决：请求携带 `shift_end`/`next_shift_start` 后，`find-duct` 回执新增 `shift`（同名别名 `shift_closeout`、`closeout`）块，给出真实余窗、放行/排队/绕行时间栈、审单与派单两类截止、不占名额的刷下单及其 `RETURN_TO_REVIEW`/`CARRY_NEXT_SHIFT` 接续裁决，以及封路规则变更后的短单机会队列。不带收工窗口的请求保持原有结果。
+
 ## HTTP
 
 ```sh
@@ -24,6 +26,7 @@ docker compose up -d --build
 curl -fsS http://127.0.0.1:18207/healthz
 curl -fsS -H 'Content-Type: application/json' --data-binary @sample_data/register.json http://127.0.0.1:18207/releases
 curl -fsS -H 'Content-Type: application/json' --data-binary @sample_data/request.json http://127.0.0.1:18207/find-duct
+curl -fsS -H 'Content-Type: application/json' --data-binary @sample_data/shift_review_request.json http://127.0.0.1:18207/find-duct
 ```
 
 `GET /routes` 列出入口。两个本地 SQLite 数据库使用 WAL，容器将状态写入专用数据卷；宿主机端口仅监听本机。HTTP 面向受信任的运营调用方，角色声明由受信任的调用方提供，服务部署在受保护的本地网络中。调用方需先核验用户身份再传入相应角色。`GET /activity` 可查看代际和当天最近的决定编号。

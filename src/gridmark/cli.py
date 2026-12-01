@@ -57,6 +57,8 @@ def demonstration(options):
         for case in ('accept','deny'):
             adjusted = lookup | {'facets':lookup.get('facets',{}) | conditions[case],'request_id':case+'-smoke'}
             answer['operator_'+case] = JOBS['find-duct'].run(conn,adjusted)
+        answer['shift_review_close'] = JOBS['find-duct'].run(conn,sample('shift_review_request'))
+        answer['shift_dispatch_close'] = JOBS['find-duct'].run(conn,sample('shift_dispatch_request'))
         if options.degraded:
             delta = JOBS['publish'].run(conn,sample('late_changes'))
             next_request = lookup | {'at':lookup['at']+800,'request_id':'new-activation'}

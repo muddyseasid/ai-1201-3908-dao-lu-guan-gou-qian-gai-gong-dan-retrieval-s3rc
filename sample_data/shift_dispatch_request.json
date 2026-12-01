@@ -1,0 +1,12 @@
+{
+  "query": "东巷老井",
+  "actor": "desk",
+  "at": 12000,
+  "limit": 4,
+  "request_id": "day-shift-dispatch-close",
+  "shift_end": 12400,
+  "next_shift_start": 15000,
+  "facets": {
+    "dispatch_from": "north"
+  }
+}
